@@ -3,11 +3,12 @@
 \end{frame}
 
 \begin{frame}{Problem and objective}
-  \begin{itemize}
-    \item Life expectancy is a key indicator of a country's health and development.
-    \item \textbf{Question:} which factors matter most, and how accurately can we predict it?
+  \begin{itemize}\small
+    \item \textbf{Context \& motivation:} life expectancy summarizes national health and development, guiding public-health focus and estimating gaps where records are incomplete.
+    \item \textbf{Problem:} raw WHO country-year data contain missing, implausible, skewed, and collinear indicators.
+    \item \textbf{Objective:} build and compare regression models to predict life expectancy on unseen countries, and identify its strongest predictors.
   \end{itemize}
-  \vspace{0.5cm}
+  \vspace{0.3cm}
   \centering
   \begin{tikzpicture}[node distance=0.55cm, every node/.style={draw=aupp,fill=aupp!10,rounded corners=3pt,minimum width=2.6cm,minimum height=1.1cm,align=center,font=\small}]
     \node (a) {Clean\\{\footnotesize missing, invalid}};
@@ -17,7 +18,7 @@
     \draw[-{Stealth},thick,aupp] (a)--(b); \draw[-{Stealth},thick,aupp] (b)--(c); \draw[-{Stealth},thick,aupp] (c)--(d);
   \end{tikzpicture}
 \end{frame}
-\note{Life expectancy summarizes health and development. We asked which factors matter most and how well we can predict it, following four steps: clean, explore, model, interpret.}
+\note{Life expectancy summarizes health and development, and predicting it helps prioritize health investments and fill reporting gaps. Our objective is to clean the WHO dataset, explore associations, compare four regression models on unseen countries, and identify the strongest predictors.}
 
 \begin{frame}{Dataset: Life Expectancy (WHO), Kaggle}
   \centering
@@ -45,9 +46,10 @@
     \column{0.44\textwidth}
     \textbf{\color{aupp}14 of 22 columns have gaps}
     \begin{itemize}\small
+      \item \textbf{0 duplicates}; dropped 10 rows missing target (avoids bias)
       \item Population 22\%, hepatitis B 19\%, GDP 15\%
       \item Missing every observed year: population (48), GDP (30)
-      \item Hepatitis B gaps: 98 rows (2000) $\to$ 9 (2015), so MAR
+      \item Hepatitis B gaps: 98 (2000) $\to$ 9 (2015), so MAR
       \item Imputed: country median, then status median
     \end{itemize}
     \column{0.56\textwidth}
@@ -81,8 +83,9 @@
     \column{0.52\textwidth}
     \begin{itemize}
       \item IQR flags 15--19\% of rows for measles, HIV/AIDS, GDP, population
-      \item These are genuine (large or severely affected countries) $\implies$ \textbf{kept}
-      \item Instead, \textbf{$\log(1+x)$} on 9 skewed features
+      \item Genuine extremes (large or severely affected countries) $\implies$ \textbf{kept}
+      \item Applied \textbf{$\log(1+x)$} to 9 right-skewed predictors (skew $>1.5$)
+      \item Left-skewed immunizations ($>90\%$ median) left untransformed
     \end{itemize}
     \column{0.48\textwidth}
     \centering\small
@@ -102,23 +105,54 @@
   \centering
   \includegraphics[width=0.88\textwidth]{figs/target_distribution.pdf}
   \begin{itemize}\small
-    \item Mean 69.2 years, SD 9.5, left-skewed: a long tail of low values
+    \item Mean 69.2 years (median 72.1, SD 9.5), left-skewed with a long tail of low values
     \item \textbf{Developed 79.2 vs.\ Developing 67.1} years (country-level Welch $t=13.4$, $p<0.001$, 95\% CI 10.3--13.9)
-    \item Gap narrowed from 12.2 (2000) to 11.0 years (2015); Developing +5.1, Developed +3.9
+    \item Spread differs sharply: Developed countries cluster tightly (country SD 3.2 vs.\ 8.6)
   \end{itemize}
 \end{frame}
 \note{Developed countries live about twelve years longer. Both groups improved, and developing countries improved faster, so the gap is narrowing.}
 
-\begin{frame}{EDA: what correlates with life expectancy?}
+\begin{frame}{EDA: trends over time and GDP tiers}
+  \begin{columns}[c]
+    \column{0.56\textwidth}
+    \centering
+    \includegraphics[width=\textwidth]{figs/trend_by_year.pdf}
+    \column{0.44\textwidth}
+    \begin{itemize}\small
+      \item Both groups rose (2000--2015): Developing \textbf{+5.1} vs.\ Developed \textbf{+3.9} years
+      \item Gap narrowed from \textbf{12.2} to \textbf{11.0} years; within-country period gain $+3.74$ yrs (paired $t=16.3$, $p<0.001$)
+      \item Country-level GDP tiers: Low 62.0, Med 70.3, High 76.7 yrs ($F=78.9$, $p<0.001$)
+    \end{itemize}
+  \end{columns}
+\end{frame}
+\note{Life expectancy rose steadily in both groups from 2000 to 2015, and Developing countries gained faster so the gap narrowed by over a year. Grouping countries by mean GDP tertile confirms large socioeconomic differences.}
+
+\begin{frame}{EDA: top bivariate relationships}
   \centering
   \includegraphics[width=\textwidth]{figs/scatter_top4.pdf}
   \begin{itemize}\small
-    \item Strongest: income composition ($r=0.86$), schooling (0.77), BMI (0.73), adult mortality ($-0.70$)
-    \item Spearman $\gg$ Pearson for infant deaths ($-0.60$ vs $-0.20$), HIV/AIDS ($-0.75$ vs $-0.56$), GDP $\Rightarrow$ \textbf{skewed / non-linear}
-    \item Income composition and schooling overlap ($r=0.92$, VIF 12.6)
+    \item Strongest linear associations: income composition ($r=0.86$), schooling ($0.77$), BMI ($0.73$), adult mortality ($-0.70$)
+    \item Vertical bands at $0.643$, $11.7$, and $38.7$ reflect imputed Developing-group medians (not natural clusters)
+    \item All relationships are \textbf{observational associations} --- not causal effects
   \end{itemize}
 \end{frame}
-\note{The top four relationships are clear, while large Spearman-versus-Pearson gaps reflect heavy skewness and possible non-linearity, motivating both log transforms and testing tree models alongside linear regression.}
+\note{The top four linear relationships are clear. The vertical stripes come from Developing-group status medians filled in for missing or invalid values. All bivariate findings are associations, not causal claims.}
+
+\begin{frame}{EDA: correlation heatmap and multicollinearity}
+  \begin{columns}[c]
+    \column{0.58\textwidth}
+    \centering
+    \includegraphics[width=\textwidth,height=6.8cm,keepaspectratio]{figs/pearson_heatmap.pdf}
+    \column{0.42\textwidth}
+    \begin{itemize}\small
+      \item Spearman $\gg$ Pearson for infant deaths ($-0.60$ vs.\ $-0.20$), HIV/AIDS ($-0.75$ vs.\ $-0.56$), GDP ($0.63$ vs.\ $0.45$) $\Rightarrow$ \textbf{skewed / curved}
+      \item Near-duplicates ($r>0.93$): infant \& under-5 deaths ($0.997$), thinness pairs ($0.939$)
+      \item Income comp.\ \& schooling overlap ($r=0.92$, VIF $12.6$)
+      \item Correlations measure association only --- \textbf{not causation}
+    \end{itemize}
+  \end{columns}
+\end{frame}
+\note{The full Pearson heatmap reveals strong multicollinearity among several predictors, which guides feature selection and Ridge regularization. Large Spearman-versus-Pearson gaps reflect heavy skewness and non-linear monotonic patterns, motivating log transforms and tree models.}
 
 \begin{frame}{EDA hypotheses}
   \centering\small
@@ -146,9 +180,9 @@
   \end{center}
   \vspace{0.2cm}
   \begin{itemize}\small
-    \item 18 features; two near-duplicates dropped (under-five deaths, thinness 5--9)
-    \item Linear, Ridge ($\alpha=10$ by grouped CV), Random Forest (300 trees), Gradient Boosting
-    \item Splitting by country prevents the same country appearing in train and test
+    \item \textbf{Model rationale:} continuous target $\to$ regression; \textbf{Linear} reference; \textbf{Ridge} ($\alpha=10$) handles collinearity; \textbf{RF (300 trees) \& GB} capture non-linearities and interactions
+    \item \textbf{18 features:} dropped near-duplicates (under-five deaths, thinness 5--9)
+    \item \textbf{Leakage prevention:} country-grouped split ensures unseen countries in test
   \end{itemize}
 \end{frame}
 \note{We split by country, not by row, because rows from the same country across years are very similar and would leak information. Ridge alpha was tuned by cross-validation; the tree models used default settings.}
@@ -262,3 +296,11 @@
   \end{columns}
 \end{frame}
 \note{We are explicit about the main weaknesses: imputed data for some countries, a weak BMI variable, country-level averages, and a single small test set.}
+
+\begin{frame}[standout]
+  Thank you!\\[0.4cm]
+  {\large\normalfont Questions \& Discussion}\\[0.8cm]
+  {\footnotesize\normalfont KHOV Seangngy \quad$\cdot$\quad PHAUT Sovannvatanak\\
+  Data Analysis I \quad$\cdot$\quad American University of Phnom Penh}
+\end{frame}
+\note{Thank you for listening. We are happy to take any questions about our preprocessing choices, statistical tests, model evaluation, or limitations.}
