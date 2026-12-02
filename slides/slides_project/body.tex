@@ -101,6 +101,58 @@
 \end{frame}
 \note{Removing these points would delete real information, so we kept them and reduced the skew with a log transform. Immunization variables are left-skewed, so they were not transformed.}
 
+\begin{frame}{Univariate analysis: before vs.\ after $\log(1+x)$}
+  \centering
+  \pgfplotsset{
+    histstyle/.style={
+      ybar interval=1, width=4.4cm, height=2.65cm,
+      ymin=0, ymajorgrids=true, xmajorgrids=false, grid style={gray!20},
+      tick label style={font=\tiny}, title style={font=\scriptsize\bfseries, yshift=-3pt},
+      xlabel style={font=\tiny, yshift=3pt}, ylabel style={font=\tiny, yshift=-4pt},
+      yticklabel style={/pgf/number format/fixed},
+      xticklabel style={/pgf/number format/fixed},
+      axis lines*=left, enlargelimits=false,
+    }
+  }
+  \begin{tikzpicture}
+    % Row 1: Raw skewed
+    \begin{axis}[histstyle, title={GDP raw (skew 3.46)}, xlabel={USD (thousands)}, ylabel={Count}, ymax=2600, xtick={0,40,80,120}, at={(0,2.75cm)}]
+      \addplot[fill=accent!80, draw=accent] coordinates {
+        (0,2323) (7.45,259) (14.9,80) (22.34,63) (29.79,52) (37.24,50) (44.69,41) (52.14,23) (59.59,14) (67.03,7) (74.48,1) (81.93,10) (89.38,1) (96.83,0) (104.27,0) (111.72,4) (119.17,0)
+      };
+    \end{axis}
+    \begin{axis}[histstyle, title={Infant deaths raw (skew 9.77)}, xlabel={Deaths per 1,000}, ymax=3100, xtick={0,600,1200,1800}, at={(4.65cm,2.75cm)}]
+      \addplot[fill=accent!80, draw=accent] coordinates {
+        (0,2801) (112.5,47) (225,27) (337.5,19) (450,13) (562.5,5) (675,0) (787.5,0) (900,3) (1012.5,2) (1125,1) (1237.5,2) (1350,1) (1462.5,2) (1575,1) (1687.5,4) (1800,0)
+      };
+    \end{axis}
+    \begin{axis}[histstyle, title={Population raw (skew 17.94)}, xlabel={People (millions)}, ymax=3100, xtick={0,400,800,1200}, at={(9.3cm,2.75cm)}]
+      \addplot[fill=accent!80, draw=accent] coordinates {
+        (0,2861) (80.9,41) (161.7,18) (242.6,3) (323.5,0) (404.3,0) (485.2,0) (566.1,0) (646.9,0) (727.8,0) (808.7,0) (889.5,0) (970.4,0) (1051.3,1) (1132.1,3) (1213.0,1) (1293.9,0)
+      };
+    \end{axis}
+    % Row 2: After log(1+x)
+    \begin{axis}[histstyle, title={$\log(1+\text{GDP})$ (skew $-0.10$)}, xlabel={$\log(1+x)$}, ylabel={Count}, ymax=750, xtick={2,5,8,11}, at={(0,0)}]
+      \addplot[fill=aupp!80, draw=aupp] coordinates {
+        (0.99,2) (1.66,3) (2.33,16) (3.00,40) (3.67,70) (4.34,99) (5.00,182) (5.67,327) (6.34,267) (7.01,669) (7.68,362) (8.35,318) (9.02,251) (9.69,122) (10.35,164) (11.02,36) (11.69,0)
+      };
+    \end{axis}
+    \begin{axis}[histstyle, title={$\log(1+\text{Infant deaths})$ (skew 0.70)}, xlabel={$\log(1+x)$}, ymax=900, xtick={0,2,4,6}, at={(4.65cm,0)}]
+      \addplot[fill=aupp!80, draw=aupp] coordinates {
+        (0,815) (0.47,365) (0.94,378) (1.41,140) (1.88,204) (2.34,174) (2.81,191) (3.28,211) (3.75,224) (4.22,94) (4.69,34) (5.16,42) (5.63,22) (6.09,18) (6.56,5) (7.03,11) (7.50,0)
+      };
+    \end{axis}
+    \begin{axis}[histstyle, title={$\log(1+\text{Population})$ (skew $-0.37$)}, xlabel={$\log(1+x)$}, ymax=950, xtick={8,12,16,20}, at={(9.3cm,0)}]
+      \addplot[fill=aupp!80, draw=aupp] coordinates {
+        (7.04,18) (7.91,45) (8.78,67) (9.65,106) (10.52,145) (11.40,194) (12.27,221) (13.14,371) (14.01,867) (14.88,300) (15.75,275) (16.62,170) (17.50,95) (18.37,43) (19.24,6) (20.11,5) (20.98,0)
+      };
+    \end{axis}
+  \end{tikzpicture}
+  \vspace{-0.15cm}
+  {\footnotesize $\log(1+x)$ compresses extreme right tails into near-symmetric distributions while keeping all genuine countries.}
+\end{frame}
+\note{Here we see the effect of the log(1+x) transform directly on three heavily right-skewed predictors. Before transformation, almost all countries pile up on the far left; afterward, GDP, infant deaths, and population spread into well-behaved distributions without deleting any real observations.}
+
 \begin{frame}{EDA: the development gap}
   \centering
   \includegraphics[width=0.88\textwidth]{figs/target_distribution.pdf}
@@ -134,7 +186,7 @@
   \includegraphics[trim=958bp 0bp 0bp 0bp, clip, width=0.37\textwidth]{figs/scatter_top4.pdf}
   \begin{itemize}\small
     \item Strongest linear associations: \textbf{income composition} ($r=0.86$), schooling ($0.77$), BMI ($0.73$), \textbf{adult mortality} ($-0.70$)
-    \item Vertical stripe at \textbf{0.643} (schooling $11.7$, BMI $38.7$ in report) = imputed Developing medians
+    \item Vertical stripe at \textbf{0.643} = imputed Developing-group median (similar stripes in schooling and BMI)
     \item All relationships are \textbf{observational associations} --- not causal effects
   \end{itemize}
 \end{frame}
@@ -222,17 +274,6 @@
   \end{itemize}
 \end{frame}
 \note{All models beat the baseline. Gradient Boosting has the lowest test error, but Random Forest is within 0.06 years and has a slightly lower cross-validation error, so we do not claim a clear winner. Test error is lower than CV error because the test set has only 37 countries.}
-
-\begin{frame}{Results: visual model comparison}
-  \centering
-  \includegraphics[width=\textwidth]{figs/model_comparison.pdf}
-  \vspace{0.3cm}
-  \begin{itemize}\small
-    \item Clear step-down in error from baseline $\to$ linear models $\to$ tree ensembles
-    \item Both tree ensembles explain \textbf{92.5--92.8\%} of variance on unseen countries
-  \end{itemize}
-\end{frame}
-\note{Visualizing test RMSE, MAE and R-squared makes the gap between linear models and tree ensembles immediately clear.}
 
 \begin{frame}{Predicted vs.\ actual (Gradient Boosting)}
   \centering
